@@ -1,1 +1,163 @@
-﻿<!DOCTYPE html><html dir="rtl" lang="he"><head><meta charset="UTF-8"><title>CRM</title></head><body><h1>עובד!</h1></body></html>
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRM השכרת רכב</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f0f2f5; color: #333; }
+header { background: #1a73e8; color: white; padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+header h1 { font-size: 22px; }
+.stats { display: flex; gap: 12px; padding: 16px 24px; flex-wrap: wrap; }
+.stat-card { background: white; border-radius: 10px; padding: 16px 24px; flex: 1; min-width: 140px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+.stat-card .num { font-size: 32px; font-weight: bold; color: #1a73e8; }
+.stat-card .label { font-size: 13px; color: #666; margin-top: 4px; }
+.controls { padding: 0 24px 12px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.controls input { padding: 8px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; flex: 1; min-width: 180px; }
+.controls select { padding: 8px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+.controls button { padding: 8px 18px; background: #1a73e8; color: white; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; }
+table { width: calc(100% - 48px); margin: 0 24px; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+th { background: #1a73e8; color: white; padding: 12px 10px; text-align: right; font-size: 13px; }
+td { padding: 10px; border-bottom: 1px solid #f0f0f0; font-size: 13px; vertical-align: middle; }
+tr:hover td { background: #f8f9ff; }
+input.edit-input { border: 1px solid #ddd; border-radius: 6px; padding: 4px 8px; width: 100%; font-size: 13px; }
+select.edit-select { border: 1px solid #ddd; border-radius: 6px; padding: 4px 8px; font-size: 13px; width: 100%; }
+.btn-save { background: #28a745; color: white; border: none; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px; margin-left: 4px; }
+.btn-delete { background: #dc3545; color: white; border: none; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
+.empty { text-align: center; padding: 40px; color: #999; font-size: 16px; }
+.refresh-btn { background: #6c757d; }
+.add-btn { background: #28a745; }
+.modal-bg { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: center; }
+.modal-bg.show { display: flex; }
+.modal { background: white; border-radius: 12px; padding: 24px; width: 90%; max-width: 400px; }
+.modal h2 { margin-bottom: 16px; color: #1a73e8; }
+.modal label { display: block; margin-bottom: 6px; font-size: 13px; color: #555; }
+.modal input, .modal select { width: 100%; padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; margin-bottom: 14px; }
+.modal-btns { display: flex; gap: 10px; justify-content: flex-end; }
+.modal-btns button { padding: 8px 20px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.btn-cancel { background: #eee; color: #333; }
+.btn-confirm { background: #1a73e8; color: white; }
+</style>
+</head>
+<body>
+<header><span>📞</span><h1>CRM השכרת רכב</h1></header>
+<div class="stats">
+<div class="stat-card"><div class="num" id="stat-total">0</div><div class="label">סה"כ פניות</div></div>
+<div class="stat-card"><div class="num" id="stat-open">0</div><div class="label">בטיפול</div></div>
+<div class="stat-card"><div class="num" id="stat-rented">0</div><div class="label">הושכרו</div></div>
+<div class="stat-card"><div class="num" id="stat-today">0</div><div class="label">היום</div></div>
+</div>
+<div class="controls">
+<input type="text" id="search" placeholder="חיפוש לפי טלפון או שם..." oninput="renderTable()">
+<select id="filter-status" onchange="renderTable()">
+<option value="">כל הסטטוסים</option>
+<option value="בטיפול">בטיפול</option>
+<option value="הושכר">הושכר</option>
+<option value="לא רלוונטי">לא רלוונטי</option>
+<option value="הצעת מחיר">הצעת מחיר</option>
+</select>
+<button class="refresh-btn" onclick="loadCalls()">🔄 רענן</button>
+<button class="add-btn" onclick="openAddModal()">+ הוסף פנייה</button>
+</div>
+<table>
+<thead><tr><th>טלפון</th><th>שם</th><th>תאריך</th><th>שעה</th><th>סטטוס</th><th>הערות</th><th>פעולות</th></tr></thead>
+<tbody id="calls-body"><tr><td colspan="7" class="empty">טוען נתונים...</td></tr></tbody>
+</table>
+<div class="modal-bg" id="add-modal">
+<div class="modal">
+<h2>➕ הוסף פנייה חדשה</h2>
+<label>טלפון</label><input type="text" id="new-phone" placeholder="050-0000000">
+<label>שם לקוח</label><input type="text" id="new-name" placeholder="שם מלא">
+<label>סטטוס</label>
+<select id="new-status">
+<option value="בטיפול">בטיפול</option>
+<option value="הצעת מחיר">הצעת מחיר</option>
+<option value="הושכר">הושכר</option>
+<option value="לא רלוונטי">לא רלוונטי</option>
+</select>
+<label>הערות</label><input type="text" id="new-notes" placeholder="הערות...">
+<div class="modal-btns">
+<button class="btn-cancel" onclick="closeAddModal()">ביטול</button>
+<button class="btn-confirm" onclick="addCall()">הוסף</button>
+</div>
+</div>
+</div>
+<script>
+let allCalls = [];
+async function loadCalls() {
+  try {
+    const res = await fetch('/api/calls');
+    allCalls = await res.json();
+    updateStats();
+    renderTable();
+  } catch(e) {
+    document.getElementById('calls-body').innerHTML = '<tr><td colspan="7" class="empty">שגיאה בטעינת נתונים</td></tr>';
+  }
+}
+function updateStats() {
+  const today = new Date().toLocaleDateString('he-IL');
+  document.getElementById('stat-total').textContent = allCalls.length;
+  document.getElementById('stat-open').textContent = allCalls.filter(c => c.status === 'בטיפול').length;
+  document.getElementById('stat-rented').textContent = allCalls.filter(c => c.status === 'הושכר').length;
+  document.getElementById('stat-today').textContent = allCalls.filter(c => c.date === today).length;
+}
+function renderTable() {
+  const search = document.getElementById('search').value.toLowerCase();
+  const filterStatus = document.getElementById('filter-status').value;
+  let filtered = allCalls.filter(c => {
+    const matchSearch = !search || (c.phone||'').includes(search) || (c.name||'').toLowerCase().includes(search);
+    const matchStatus = !filterStatus || c.status === filterStatus;
+    return matchSearch && matchStatus;
+  });
+  if (filtered.length === 0) {
+    document.getElementById('calls-body').innerHTML = '<tr><td colspan="7" class="empty">אין פניות להצגה</td></tr>';
+    return;
+  }
+  document.getElementById('calls-body').innerHTML = filtered.map(c => `<tr>
+    <td><strong>${c.phone||''}</strong></td>
+    <td><input class="edit-input" value="${c.name||''}" id="name-${c.id}"></td>
+    <td>${c.date||''}</td>
+    <td>${c.time||''}</td>
+    <td><select class="edit-select" id="status-${c.id}">
+      <option ${c.status==='בטיפול'?'selected':''}>בטיפול</option>
+      <option ${c.status==='הצעת מחיר'?'selected':''}>הצעת מחיר</option>
+      <option ${c.status==='הושכר'?'selected':''}>הושכר</option>
+      <option ${c.status==='לא רלוונטי'?'selected':''}>לא רלוונטי</option>
+    </select></td>
+    <td><input class="edit-input" value="${c.notes||''}" id="notes-${c.id}"></td>
+    <td>
+      <button class="btn-save" onclick="saveCall(${c.id})">💾</button>
+      <button class="btn-delete" onclick="deleteCall(${c.id})">🗑</button>
+    </td>
+  </tr>`).join('');
+}
+async function saveCall(id) {
+  const name = document.getElementById(`name-${id}`).value;
+  const status = document.getElementById(`status-${id}`).value;
+  const notes = document.getElementById(`notes-${id}`).value;
+  await fetch(`/api/calls/${id}`, {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,status,notes})});
+  loadCalls();
+}
+async function deleteCall(id) {
+  if (!confirm('למחוק פנייה זו?')) return;
+  await fetch(`/api/calls/${id}`, {method:'DELETE'});
+  loadCalls();
+}
+function openAddModal() { document.getElementById('add-modal').classList.add('show'); }
+function closeAddModal() { document.getElementById('add-modal').classList.remove('show'); }
+async function addCall() {
+  const phone = document.getElementById('new-phone').value;
+  if (!phone) { alert('נא להזין טלפון'); return; }
+  await fetch('/webhook', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ApiPhone:phone,name:document.getElementById('new-name').value,status:document.getElementById('new-status').value,notes:document.getElementById('new-notes').value})});
+  closeAddModal();
+  document.getElementById('new-phone').value='';
+  document.getElementById('new-name').value='';
+  document.getElementById('new-notes').value='';
+  loadCalls();
+}
+loadCalls();
+setInterval(loadCalls, 30000);
+</script>
+</body>
+</html>
